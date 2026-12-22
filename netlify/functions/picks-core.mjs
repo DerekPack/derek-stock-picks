@@ -137,8 +137,10 @@ export async function runPicks({ sessionLabel, anthropicKey, massiveKey, now, is
   const sessionDesc = isEvening
     ? 'EVENING PRE-ANALYSIS (after market close — focus on tomorrow, include after-hours movers)'
     : sessionLabel === 'early-morning'
-    ? 'EARLY PRE-MARKET (5:33 AM MT — focus on overnight futures, Asia/Europe close, pre-market movers)'
-    : 'PRE-MARKET FINAL (6:30 AM MT — incorporate any new pre-market data since the 5:33 run)';
+    ? 'EARLY PRE-MARKET (focus on overnight futures, Asia/Europe close, pre-market movers)'
+    : sessionLabel === 'at-close'
+    ? 'INTO THE CLOSE (last hour of the regular session — focus on how today traded, closing strength or weakness, and setups to hold overnight)'
+    : 'PRE-MARKET FINAL (incorporate any new pre-market data since the early pre-market run)';
 
   const systemPrompt = `You are a professional stock analyst generating scheduled picks for a self-learning trading app.
 
