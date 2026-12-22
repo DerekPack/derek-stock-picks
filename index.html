@@ -1331,58 +1331,35 @@ async function fetchEconomicCalendar(){
   const dateStr = `${yyyy}-${mm}-${dd}`;
   const events = [];
 
-  // Finnhub economic calendar (no key needed for basic data)
+  // Fed decision days and heavyweight earnings, from the trend watch app's daily-refreshed
+  // events file. CPI, jobs and other releases come from Claude's web search in the picks call.
   try{
-    const r = await fetch(`https://finnhub.io/api/v1/calendar/economic?from=${dateStr}&to=${dateStr}&token=`);
+    const r = await fetch('https://soxl-qqq-trend-watch.netlify.app/events.json');
     if(r.ok){
       const d = await r.json();
-      (d.economicCalendar||[]).forEach(e=>{
-        if(!e.event) return;
-        const impact = e.impact==='high'?'high':e.impact==='medium'?'medium':'low';
+      if((d.fed_decisions||[]).includes(dateStr)){
+        events.push({time:'2:00 PM', desc:'Fed interest rate decision', impact:'high', actual:null, estimate:null, source:'macro'});
+      }
+      Object.entries(d.earnings||{}).forEach(([ticker,e])=>{
+        const all = [...(e.upcoming||[]).map(u=>({date:u.date, when:u.when, confirmed:u.confirmed, move:u.move})),
+                     ...(e.reports||[]).map(x=>({date:x[0], when:x[1], confirmed:true, move:null}))];
+        const today = all.filter(x=>x.date===dateStr);
+        const hit = today.find(x=>x.confirmed) || today.find(x=>x.move) || today[0];
+        if(!hit) return;
+        const notes = [];
+        if(hit.move) notes.push(`expected move ±${Math.round(hit.move*100)}%`);
+        if(!hit.confirmed) notes.push('date unconfirmed');
         events.push({
-          time: e.time||'',
-          desc: e.event,
-          impact,
-          actual: e.actual!=null?e.actual:null,
-          estimate: e.estimate!=null?e.estimate:null,
-          source:'macro'
+          time: hit.when==='pre-market'?'Pre-mkt':'After close',
+          desc: `${ticker} Earnings`,
+          impact: 'high',
+          actual: null,
+          estimate: notes.join(', ')||null,
+          source:'earnings'
         });
       });
     }
   }catch(_){}
-
-  // Polygon earnings for today (uses Massive key — same endpoint)
-  const massiveKey = getMassiveKey();
-  if(massiveKey){
-    try{
-      const r = await fetch(`https://api.massive.com/v2/reference/dividends?ex_dividend_date=${dateStr}&limit=5&apiKey=${massiveKey}`);
-      // earnings calendar
-    }catch(_){}
-    try{
-      const r = await fetch(`https://api.massive.com/vX/reference/financials?date=${dateStr}&limit=10&apiKey=${massiveKey}`);
-    }catch(_){}
-    // Use Polygon earnings calendar endpoint
-    try{
-      const r = await fetch(`https://api.massive.com/v2/reference/earnings?date=${dateStr}&apiKey=${massiveKey}`);
-      if(r.ok){
-        const d = await r.json();
-        (d.results||[]).slice(0,8).forEach(e=>{
-          if(!e.ticker) return;
-          const when = e.eps_reporting_date_time
-            ? new Date(e.eps_reporting_date_time).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
-            : (e.when==='before market open'?'Pre-mkt':e.when==='after market close'?'After close':'');
-          events.push({
-            time: when,
-            desc: `${e.ticker} Earnings`,
-            impact: 'high',
-            actual: null,
-            estimate: e.estimated_eps!=null?`EPS est ${e.estimated_eps}`:null,
-            source:'earnings'
-          });
-        });
-      }
-    }catch(_){}
-  }
 
   // Hard-coded recurring high-impact times (Fed, CPI, jobs) surfaced via web_search in picks call
   // These are injected by Claude into the response — handled in renderCalendar fallback
