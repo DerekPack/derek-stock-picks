@@ -3,6 +3,12 @@ import { getStore } from '@netlify/blobs';
 export default async (req) => {
   try {
     const store = getStore('stock-picks');
+    if (new URL(req.url).searchParams.get('score')) {
+      return new Response(JSON.stringify((await store.get('scorecard', { type: 'json' })) || { empty: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' },
+      });
+    }
     // ?status=1 reports how the last scheduled run went, without the picks themselves.
     if (new URL(req.url).searchParams.get('status')) {
       const last = await store.get('last-attempt', { type: 'json' });

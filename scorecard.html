@@ -1,0 +1,19 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scheduled picks vs SPY</title>
+<style>:root{--bg:#f6f7f9;--card:#fff;--line:#dfe3e8;--text:#17202b;--mute:#5f6e80;--up:#0f7f52;--dn:#c0293f}@media(prefers-color-scheme:dark){:root{--bg:#0e1319;--card:#161d26;--line:#2a3544;--text:#e7edf4;--mute:#8a99ab;--up:#4cd39a;--dn:#ff7b86}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}.wrap{max-width:900px;margin:0 auto;padding:20px 16px 48px}h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:0 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:16px}.mute{color:var(--mute);font-size:13px}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}th{color:var(--mute)}td{font-variant-numeric:tabular-nums}.pos{color:var(--up)}.neg{color:var(--dn)}a{color:inherit}</style></head>
+<body><div class="wrap"><h1>Scheduled picks vs SPY</h1><div class="mute" id="sub">Loading</div><div id="out"></div>
+<div class="card mute"><b>How picks are scored.</b> Each pick is bought at the first market open after it was made and measured at the close of trading day 1, 5 and 10, minus SPY over the same time. A ticker picked by several runs for the same open counts once. Stops, targets and trading costs are ignored. Watch-only picks are kept separate.<br><a href="/">Back to stock picks</a></div></div>
+<script>
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!=null)e.textContent=x;if(c)e.className=c;return e},sg=v=>v>0?'pos':v<0?'neg':'',pc=v=>v==null?'–':(v>0?'+':'')+v.toFixed(2)+'%';
+function table(title,head,rows){const c=el('div',null,'card');c.append(el('h2',title));const s=el('div',null,'scroll'),t=el('table'),h=el('tr');head.forEach(x=>h.append(el('th',x)));t.append(h);rows.forEach(r=>{const tr=el('tr');r.forEach(x=>tr.append(Array.isArray(x)?el('td',x[0],x[1]):el('td',x)));t.append(tr)});s.append(t);c.append(s);document.getElementById('out').append(c)}
+fetch('/api/picks?score=1').then(r=>r.json()).then(d=>{const sub=document.getElementById('sub');
+ if(d.empty){sub.textContent='No scored runs yet. The first scorecard appears after the next scheduled run.';return}
+ const n=d.all.d5?d.all.d5.days:0;
+ sub.textContent='Updated '+new Date(d.updated).toLocaleString()+'. '+(n<30?'Too early to judge: '+n+' of the 30 separate days needed have 5-day results.':'Based on '+n+' separate entry days.')+(d.errors.length?' Problem: '+d.errors[0]:'');
+ table('Results so far',['Held for','Picks','Rose','Average return','Versus SPY','Beat SPY'],[1,5,10].map(h=>{const x=d.all['d'+h];return x?[h+(h>1?' days':' day'),x.n,x.up+'%',[pc(x.ret),sg(x.ret)],[pc(x.vs),sg(x.vs)],x.beat+'%']:[h+(h>1?' days':' day'),0,'–','–','–','–']}));
+ const g=(name,o)=>Object.entries(o).map(([k,v])=>[name,k,v.picks,v.d5?v.d5.n:0,v.d5?[pc(v.d5.vs),sg(v.d5.vs)]:'–',v.d5?v.d5.beat+'%':'–']);
+ table('Does the label mean anything? (5 days, versus SPY)',['Label','Value','Picks','Scored','Versus SPY','Beat SPY'],[...g('Confidence',d.confidence),...g('Signal',d.signal),...g('Run',d.session),...(d.watch.picks?g('Not bought',{'Watch only':d.watch}):[])]);
+ table('Recent picks',['Made','Ticker','Signal','Confidence','Bought','Price','1 day vs SPY','5 days','10 days'],d.recent.map(e=>[new Date(e.made).toLocaleDateString(),e.ticker,e.signal,e.confidence,e.entry_day||(e.note||'Next open'),e.entry?'$'+e.entry.toFixed(2):'–',...[1,5,10].map(h=>[pc(e['x'+h]),sg(e['x'+h])])]));
+}).catch(()=>{document.getElementById('sub').textContent='The scorecard could not be loaded.'});
+</script></body></html>
