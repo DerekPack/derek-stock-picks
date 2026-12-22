@@ -6,6 +6,7 @@ import { runPicks } from './picks-core.mjs';
 // more often than the schedule needs: that caps what a stranger could cost you.
 const SESSIONS = { 'early-morning': false, 'pre-market': false, 'at-close': false, evening: true };
 const MIN_GAP_MS = 20 * 60 * 1000;          // no two runs within 20 minutes
+const RETRY_GAP_MS = 5 * 60 * 1000;         // after a failed run, allow a retry sooner
 const SAME_SESSION_GAP_MS = 3 * 60 * 60 * 1000; // no repeat of the same session within 3 hours
 
 export default async (req) => {
@@ -20,7 +21,7 @@ export default async (req) => {
     const latest = await store.get('latest', { type: 'json' });
     const sinceAttempt = last?.at ? now - new Date(last.at) : Infinity;
     const sinceSame = latest?.session === session && latest?.cached_at ? now - new Date(latest.cached_at) : Infinity;
-    if (sinceAttempt < MIN_GAP_MS || sinceSame < SAME_SESSION_GAP_MS) {
+    if (sinceAttempt < (last?.ok === false ? RETRY_GAP_MS : MIN_GAP_MS) || sinceSame < SAME_SESSION_GAP_MS) {
       console.log(`Skipping "${session}": ran too recently`);
       return;
     }

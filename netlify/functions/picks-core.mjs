@@ -212,7 +212,7 @@ streak_days: number of consecutive runs this ticker has appeared (1 if new). sig
     },
     body: JSON.stringify({
       model: 'claude-sonnet-4-6',
-      max_tokens: 4500,
+      max_tokens: 16000, // 4500 cut the JSON off mid-array once web search results were included
       system: systemPrompt,
       tools: [{ type: 'web_search_20250305', name: 'web_search' }],
       messages: [{ role: 'user', content: `Generate ${sessionDesc} picks. Search for current data and return JSON.${gateCtx}${deltaCtx}` }],
@@ -226,11 +226,18 @@ streak_days: number of consecutive runs this ticker has appeared (1 if new). sig
 
   const data = await r.json();
   const text = data.content.filter(b => b.type === 'text').map(b => b.text).join('');
+  if (data.stop_reason === 'max_tokens') throw new Error('Claude response was cut off at max_tokens before the JSON finished');
+  if (data.stop_reason === 'refusal') throw new Error('Claude declined the request');
   let json = text.replace(/```json/gi, '').replace(/```/g, '').trim();
   const si = json.indexOf('{'), ei = json.lastIndexOf('}');
   if (si >= 0 && ei > si) json = json.slice(si, ei + 1);
   json = json.replace(/,(\s*[}\]])/g, '$1');
-  const parsed = JSON.parse(json);
+  let parsed;
+  try {
+    parsed = JSON.parse(json);
+  } catch (e) {
+    throw new Error(`Claude returned invalid JSON (stop_reason ${data.stop_reason}, ${text.length} chars): ${e.message}`);
+  }
 
   parsed.cached = true;
   parsed.cached_at = now.toISOString();
